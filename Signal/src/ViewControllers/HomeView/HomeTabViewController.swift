@@ -138,9 +138,11 @@ extension HomeTabViewController {
         if #available(iOS 26.0, *) {
             barButtonItem.hidesSharedBackground = true
         }
+        #if false // DNM: Xcode 26.6 lacks iOS 27.1 SDK
         if #available(iOS 27.1, *) {
             barButtonItem.axisBehavior = .verticalPreferred
         }
+        #endif
         return barButtonItem
     }
 }

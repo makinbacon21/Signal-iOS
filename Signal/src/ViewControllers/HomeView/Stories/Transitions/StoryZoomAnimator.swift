@@ -165,7 +165,7 @@ class StoryZoomAnimator: NSObject, UIViewControllerAnimatedTransitioning {
             }
             storyViewContainer.alpha = 0
 
-            UIView.animateKeyframes(withDuration: totalDuration, delay: 0) {
+            UIView.animateKeyframes(withDuration: totalDuration, delay: 0) { [self] in
                 animateThumbnailFade()
                 animatePresentation(
                     delay: presentationDelay,
@@ -270,7 +270,7 @@ class StoryZoomAnimator: NSObject, UIViewControllerAnimatedTransitioning {
                 containerView.insertSubview(storyViewContainer, aboveSubview: toVC.view)
                 containerView.insertSubview(backgroundView, aboveSubview: toVC.view)
 
-                UIView.animateKeyframes(withDuration: totalDuration, delay: 0) {
+                UIView.animateKeyframes(withDuration: totalDuration, delay: 0) { [self] in
                     animateChromeFade()
                     animatePresentation(
                         delay: presentationDelay,
@@ -304,7 +304,7 @@ class StoryZoomAnimator: NSObject, UIViewControllerAnimatedTransitioning {
         UIView.addKeyframe(
             withRelativeStartTime: delay / totalDuration,
             relativeDuration: duration / totalDuration,
-        ) {
+        ) { [self] in
             storyViewContainer.alpha = context.isPresenting ? 1 : 0
             context.thumbnailView.alpha = context.isPresenting ? 0 : 1
         }
@@ -320,7 +320,7 @@ class StoryZoomAnimator: NSObject, UIViewControllerAnimatedTransitioning {
         UIView.addKeyframe(
             withRelativeStartTime: delay / totalDuration,
             relativeDuration: presentationDuration / totalDuration,
-        ) {
+        ) { [self] in
             if let storyView = context.storyView as? TextAttachmentThumbnailView {
                 storyView.renderSize = context.isPresenting ? endFrame.size : TextAttachmentThumbnailView.defaultRenderSize
             }
@@ -349,7 +349,7 @@ class StoryZoomAnimator: NSObject, UIViewControllerAnimatedTransitioning {
         UIView.addKeyframe(
             withRelativeStartTime: delay / totalDuration,
             relativeDuration: crossFadeDuration / totalDuration,
-        ) {
+        ) { [self] in
             context.pageViewController.view.alpha = context.isPresenting ? 1 : 0
         }
     }

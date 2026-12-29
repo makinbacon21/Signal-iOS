@@ -1412,9 +1412,11 @@ class HomeTabSplitViewController: UISplitViewController, UISplitViewControllerDe
     override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
 
+        #if false // DNM: Xcode 26.6 lacks iOS 27.1 SDK
         if #available(iOS 27.1, *) {
             isPartiallyFolded = !view.reservedRegions(kind: .division).isEmpty
         }
+        #endif
     }
 
     // MARK: - Fold
