@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 
+import AVFoundation
 import SignalServiceKit
 import SignalUI
 public import UIKit
@@ -12,12 +13,17 @@ protocol CallViewControllerWindowReference: AnyObject {
     var remoteVideoViewReference: CallMemberView { get }
     var remoteVideoAddress: SignalServiceAddress { get }
     var isJustMe: Bool { get }
+    var isEligibleForSystemPip: Bool { get }
+    var preferredSystemPipContentSize: CGSize { get }
+    var activeCallCaptureSession: AVCaptureSession? { get }
     var view: UIView! { get }
 
     /// Minimize (or exit, if the call isn't started yet).
     func minimizeIfNeeded()
     func returnFromPip(pipWindow: UIWindow)
     func willMoveToPip(pipWindow: UIWindow)
+    func willStartSystemPip()
+    func didStopSystemPip(shouldReattachViews: Bool)
 }
 
 // MARK: -
@@ -70,12 +76,35 @@ public class ReturnToCallViewController: UIViewController {
 
     public func resignCall() {
         callViewController?.localVideoViewReference.applyChangesToCallMemberViewAndVideoView { view in
-            view.removeFromSuperview()
+            if view.superview === self.view {
+                view.removeFromSuperview()
+            }
         }
         callViewController?.remoteVideoViewReference.applyChangesToCallMemberViewAndVideoView { view in
-            view.removeFromSuperview()
+            if view.superview === self.view {
+                view.removeFromSuperview()
+            }
         }
         callViewController = nil
+    }
+
+    func reattachCallViewsIfNeeded() {
+        guard let callViewController else { return }
+
+        callViewController.remoteVideoViewReference.applyChangesToCallMemberViewAndVideoView { view in
+            if view.superview !== self.view {
+                self.view.addSubview(view)
+                view.autoPinEdgesToSuperviewEdges()
+            }
+        }
+
+        callViewController.localVideoViewReference.applyChangesToCallMemberViewAndVideoView { view in
+            if view.superview !== self.view {
+                self.view.addSubview(view)
+                view.layer.cornerRadius = 6
+            }
+        }
+        updateLocalVideoFrame()
     }
 
     var isCallInPip: Bool {

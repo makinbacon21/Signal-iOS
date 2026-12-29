@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 
+import AVFoundation
 import SignalServiceKit
 import SignalUI
 
@@ -438,6 +439,18 @@ class CallViewController: UIViewController, CallViewControllerWindowReference,
 
     var isJustMe: Bool { owsFail("Not implemented") }
 
+    var isInSystemPip: Bool = false
+
+    var isEligibleForSystemPip: Bool { false }
+
+    var preferredSystemPipContentSize: CGSize { ReturnToCallViewController.inherentPipSize }
+
+    var activeCallCaptureSession: AVCaptureSession? { call.videoCaptureController.captureSession }
+
+    func updateSystemPipState() {
+        AppEnvironment.shared.windowManagerRef.updateSystemPipState()
+    }
+
     func minimizeIfNeeded() {
         guard !isCallMinimized else { return }
 
@@ -451,6 +464,14 @@ class CallViewController: UIViewController, CallViewControllerWindowReference,
     func returnFromPip(pipWindow: UIWindow) {}
 
     func willMoveToPip(pipWindow: UIWindow) {}
+
+    func willStartSystemPip() {
+        isInSystemPip = true
+    }
+
+    func didStopSystemPip(shouldReattachViews: Bool) {
+        isInSystemPip = false
+    }
 }
 
 // MARK: - CallDrawerSheetStateManager

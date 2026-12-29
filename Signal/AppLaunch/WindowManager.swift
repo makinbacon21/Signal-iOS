@@ -466,6 +466,12 @@ class WindowManager: ToastPresenter {
 
     private var callViewController: (UIViewController & CallViewControllerWindowReference)?
 
+    private lazy var systemCallPipController: SystemCallPipController = {
+        let controller = SystemCallPipController()
+        controller.delegate = self
+        return controller
+    }()
+
     func startCall<T: UIViewController & CallViewControllerWindowReference>(viewController: T) {
         AssertIsOnMainThread()
         Logger.info("startCall")
@@ -483,6 +489,7 @@ class WindowManager: ToastPresenter {
         }
 
         ensureWindowState()
+        updateSystemPipState()
     }
 
     /// Attaches the call view controller to the call window, if there's a
@@ -516,6 +523,7 @@ class WindowManager: ToastPresenter {
         }()
         windows.callView.rootViewController = callNavigationController
         callNavigationController.pushViewController(callViewController, animated: false)
+        updateSystemPipState()
     }
 
     func endCall<T: UIViewController & CallViewControllerWindowReference>(viewController: T) {
@@ -526,6 +534,8 @@ class WindowManager: ToastPresenter {
             return
         }
         Logger.info("")
+
+        systemCallPipController.stopPipAndTearDown()
 
         windows?.callView.rootViewController = nil
         callViewController = nil
@@ -553,6 +563,7 @@ class WindowManager: ToastPresenter {
 
         shouldShowCallView = false
         ensureWindowState()
+        updateSystemPipState()
     }
 
     func returnToCallView() {
@@ -573,10 +584,35 @@ class WindowManager: ToastPresenter {
         callViewController.returnFromPip(pipWindow: connectedWindows.returnToCall)
 
         ensureWindowState()
+        updateSystemPipState()
+    }
+
+    var isCallInSystemPip: Bool {
+        AssertIsOnMainThread()
+        return systemCallPipController.isPipActive
     }
 
     var isCallInPip: Bool {
-        return connectedWindows.returnToCallViewController.isCallInPip
+        return (windows?.returnToCallViewController.isCallInPip ?? false) || isCallInSystemPip
+    }
+
+    func updateSystemPipState() {
+        AssertIsOnMainThread()
+
+        guard let callViewController, let windows else {
+            systemCallPipController.stopPipAndTearDown()
+            return
+        }
+
+        let sourceView: UIView = shouldShowCallView
+            ? callViewController.view
+            : windows.returnToCallViewController.view
+
+        systemCallPipController.configure(
+            callViewController: callViewController,
+            sourceView: sourceView,
+            isEligible: callViewController.isEligibleForSystemPip,
+        )
     }
 
     // MARK: - ToastPresenter
@@ -589,6 +625,42 @@ class WindowManager: ToastPresenter {
         }
         windows.toast.isHidden = false
         windows.toastViewController.presentToast(toast)
+    }
+}
+
+extension WindowManager: SystemCallPipControllerDelegate {
+
+    func systemCallPipControllerDidChangeActiveState(_ controller: SystemCallPipController) {
+        AssertIsOnMainThread()
+        MainActor.assumeIsolated {
+            AppEnvironment.shared.callService?.updateIsVideoEnabled()
+        }
+    }
+
+    func systemCallPipControllerDidStop(_ controller: SystemCallPipController, shouldRestoreFullScreen: Bool) {
+        AssertIsOnMainThread()
+        MainActor.assumeIsolated {
+            AppEnvironment.shared.callService?.updateIsVideoEnabled()
+        }
+
+        guard let callViewController else { return }
+
+        if shouldRestoreFullScreen {
+            if !shouldShowCallView {
+                shouldShowCallView = true
+                windows?.returnToCallViewController.resignCall()
+                ensureWindowState()
+            }
+            callViewController.didStopSystemPip(shouldReattachViews: true)
+            updateSystemPipState()
+        } else if shouldShowCallView {
+            callViewController.didStopSystemPip(shouldReattachViews: true)
+            updateSystemPipState()
+        } else {
+            callViewController.didStopSystemPip(shouldReattachViews: false)
+            windows?.returnToCallViewController.reattachCallViewsIfNeeded()
+            updateSystemPipState()
+        }
     }
 }
 

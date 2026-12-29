@@ -570,7 +570,19 @@ final class CallService: CallServiceStateObserver, CallServiceStateDelegate {
         // support or emulation (http://goo.gl/rHAnC1) so don't bother
         // trying to open a local stream.
         guard !Platform.isSimulator else { return false }
-        guard !CurrentAppContext().isInBackground() else { return false }
+        if CurrentAppContext().isInBackground() {
+            let canCaptureInBackground: Bool = {
+                guard AppEnvironment.shared.windowManagerRef.isCallInSystemPip else {
+                    return false
+                }
+                let captureSession: AVCaptureSession? = call.videoCaptureController.captureSession
+                if #available(iOS 16.0, *), let captureSession {
+                    return captureSession.isMultitaskingCameraAccessEnabled
+                }
+                return false
+            }()
+            guard canCaptureInBackground else { return false }
+        }
 
         switch call.mode {
         case .individual(let individualCall):

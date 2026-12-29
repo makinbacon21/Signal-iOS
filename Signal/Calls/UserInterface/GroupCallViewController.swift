@@ -22,7 +22,7 @@ final class GroupCallViewController: CallViewController {
 
     override var isCallMinimized: Bool {
         didSet {
-            speakerView.isCallMinimized = isCallMinimized
+            speakerView.isCallMinimized = isCallMinimized || isInSystemPip
         }
     }
 
@@ -1066,7 +1066,9 @@ final class GroupCallViewController: CallViewController {
             speakerView.clearConfiguration()
         }
 
-        guard !isCallMinimized else { return }
+        updateSystemPipState()
+
+        guard !isCallMinimized, !isInSystemPip else { return }
 
         if
             case .groupThread(let groupThreadCall) = groupCall.concreteType,
@@ -1346,6 +1348,47 @@ final class GroupCallViewController: CallViewController {
 
     override var isJustMe: Bool {
         groupCall.isJustMe
+    }
+
+    override var isEligibleForSystemPip: Bool {
+        guard ringRtcCall.localDeviceState.joinState == .joined else {
+            return false
+        }
+        if !call.isOutgoingVideoMuted {
+            return true
+        }
+        return ringRtcCall.remoteDeviceStates.values.contains { device in
+            device.videoMuted == false || device.sharingScreen == true
+        }
+    }
+
+    override var preferredSystemPipContentSize: CGSize {
+        if isAnyRemoteDeviceScreenSharing {
+            return CGSize(width: 160, height: 90)
+        }
+        return super.preferredSystemPipContentSize
+    }
+
+    override func willStartSystemPip() {
+        super.willStartSystemPip()
+        speakerView.isCallMinimized = true
+        speakerView.isFullScreen = false
+        if !isJustMe {
+            localMemberView.applyChangesToCallMemberViewAndVideoView { view in
+                view.isHidden = true
+            }
+        }
+    }
+
+    override func didStopSystemPip(shouldReattachViews: Bool) {
+        super.didStopSystemPip(shouldReattachViews: shouldReattachViews)
+        speakerView.isCallMinimized = isCallMinimized
+        speakerView.isFullScreen = true
+        guard shouldReattachViews else { return }
+
+        isCallMinimized = false
+        updateCallUI()
+        videoGrid.reloadData()
     }
 
     override func returnFromPip(pipWindow: UIWindow) {

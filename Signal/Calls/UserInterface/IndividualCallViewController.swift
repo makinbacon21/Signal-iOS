@@ -631,7 +631,7 @@ class IndividualCallViewController: CallViewController, IndividualCallObserver {
         }
 
         // Rework control state if remote video is available.
-        remoteMemberView.isFullScreen = true
+        remoteMemberView.isFullScreen = !isInSystemPip
         remoteMemberView.isScreenShare = individualCall.isRemoteSharingScreen
 
         let hideCallControls: Bool
@@ -715,6 +715,7 @@ class IndividualCallViewController: CallViewController, IndividualCallObserver {
         callControlsConfirmationToastContainerViewBottomConstraint?.constant = callControlsConfirmationToastContainerViewBottomConstraintConstant
 
         scheduleCallDrawerSheetTimeoutIfNecessary()
+        updateSystemPipState()
     }
 
     private func updateCallDuration() {
@@ -900,6 +901,47 @@ class IndividualCallViewController: CallViewController, IndividualCallObserver {
     override var remoteVideoAddress: SignalServiceAddress { thread.contactAddress }
 
     override var isJustMe: Bool { isRenderingLocalVanityVideo }
+
+    override var isEligibleForSystemPip: Bool {
+        switch individualCall.state {
+        case .connected, .reconnecting:
+            return individualCall.hasLocalVideo || individualCall.isRemoteVideoEnabled
+        default:
+            return false
+        }
+    }
+
+    override var preferredSystemPipContentSize: CGSize {
+        if individualCall.isRemoteSharingScreen {
+            return CGSize(width: 160, height: 90)
+        }
+        return super.preferredSystemPipContentSize
+    }
+
+    override func willStartSystemPip() {
+        super.willStartSystemPip()
+        remoteMemberView.isFullScreen = false
+        if !isJustMe {
+            localVideoView.applyChangesToCallMemberViewAndVideoView { view in
+                view.isHidden = true
+            }
+        }
+    }
+
+    override func didStopSystemPip(shouldReattachViews: Bool) {
+        super.didStopSystemPip(shouldReattachViews: shouldReattachViews)
+        guard shouldReattachViews else { return }
+
+        isCallMinimized = false
+        remoteMemberView.applyChangesToCallMemberViewAndVideoView(startWithVideoView: false) { aView in
+            view.insertSubview(aView, aboveSubview: blurView)
+            aView.autoPinEdgesToSuperviewEdges()
+        }
+        localVideoView.applyChangesToCallMemberViewAndVideoView(startWithVideoView: false) { aView in
+            view.insertSubview(aView, aboveSubview: remoteMemberView)
+        }
+        updateCallUI()
+    }
 
     override func returnFromPip(pipWindow: UIWindow) {
         // The call "pip" uses our remote and local video views since only
